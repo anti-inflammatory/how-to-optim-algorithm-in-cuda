@@ -47,7 +47,7 @@ otherwise.
 2) The new number of dimensions.
 */
 template <typename T>
-inline std::pair<int64_t, int64_t> collapse_dims(
+inline std::pair<int64_t, int64_t> collapse_dims(    //合并维度
     T* sizes,
     T* strides,
     int64_t dims,
@@ -62,7 +62,8 @@ inline std::pair<int64_t, int64_t> collapse_dims(
   int64_t remappedExcludedDim = -1;
 
   while (oldIndex < dims) {
-    // Finds a dimension to collapse into
+    //寻找第一个有效维度
+    //如果维度长度是1直接跳过
     for (; oldIndex < stopDim; ++oldIndex) {
       if (sizes[oldIndex] == 1) {
         continue;
@@ -75,16 +76,17 @@ inline std::pair<int64_t, int64_t> collapse_dims(
       break;
     }
 
-    // Collapses dims
+    //合并维度
     for (; oldIndex < stopDim; ++oldIndex) {
       if (sizes[oldIndex] == 1) {
         continue;
       }
-
+      //判断是否可以合并
       if (strides[newIndex] == sizes[oldIndex] * strides[oldIndex]) {
         sizes[newIndex] *= sizes[oldIndex];
         strides[newIndex] = strides[oldIndex];
       } else {
+        //不能合并就新增一个维度
         ++newIndex;
         sizes[newIndex] = sizes[oldIndex];
         strides[newIndex] = strides[oldIndex];
@@ -106,6 +108,7 @@ inline std::pair<int64_t, int64_t> collapse_dims(
   }
 
   // Handles special case of all dims size 1
+  //前后两种情况分别对应有保留维度和无保留维度的情况
   if (newIndex == -1 || (newIndex == 0 && sizes[0] == 1)) {
     dims = 1;
     sizes[0] = 1;
@@ -193,6 +196,7 @@ TensorInfo<IndexType>::collapseDims(const int excludeDim) {
 
 // Translate a linear index for the apply to a T* offset;
 // specialized on `Dims` to reduce nvcc compilation time
+//计算实际内存偏移
 template <typename IndexType, int Dims>
 struct IndexToOffset {
   static OF_DEVICE_FUNCTION IndexType get(
@@ -202,7 +206,7 @@ struct IndexToOffset {
 
     // Uses static dims
     for (int i = Dims - 1; i > 0; --i) {
-      IndexType curDimIndex = linearId - linearId / info.sizes[i];
+      IndexType curDimIndex = linearId % info.sizes[i];
       IndexType curDimOffset = curDimIndex * info.strides[i];
       offset += curDimOffset;
       linearId /= info.sizes[i];
@@ -221,7 +225,7 @@ struct IndexToOffset<IndexType, -1> {
       IndexType offset = 0;
 
       for (int i = info.dims - 1; i > 0; --i) {
-        IndexType curDimIndex = linearId - linearId / info.sizes[i];
+        IndexType curDimIndex = linearId % info.sizes[i];
         IndexType curDimOffset = curDimIndex * info.strides[i];
         offset += curDimOffset;
         linearId /= info.sizes[i];
