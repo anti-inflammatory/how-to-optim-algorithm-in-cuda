@@ -9,10 +9,17 @@ namespace oneflow {
 
 namespace {
 template<typename T, typename IndexT>
-__global__ void index_add_cuda_kernel(const int64_t n, const T* input, const IndexT* index,
-                                      const T* source, T* output, const int64_t stride,
-                                      const int64_t source_dim, const int64_t delta,
-                                      const float alpha) {
+__global__ void index_add_cuda_kernel(
+    const int64_t n,           // source 元素总数
+    const T* input,            // 输入数据，本函数中未使用
+    const IndexT* index,       // 索引数组
+    const T* source,           // 待累加的数据
+    T* output,                 // 输出数据
+    const int64_t stride,      // 指定维度的步长
+    const int64_t source_dim,  // source 指定维度的长度
+    const int64_t delta,       // input 和 source 指定维度的长度差
+    const float alpha) {       // 缩放系数
+    
   // For x = flow.ones(5, 3)
   // source = flow.tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]], dtype=flow.float)
   // index = flow.tensor([0, 4, 2])
@@ -31,11 +38,19 @@ __global__ void index_add_cuda_kernel(const int64_t n, const T* input, const Ind
   // output_index = i + (delta * pre_index + source_dim_idx - dim_index) * stride = 9 + (2 * 0 + 0 -
   // 0) * 3 = 9 cuda::atomic::Add(output + output_index, static_cast<T>(alpha) * source[i])=>
   // output[9] += 1.0 * 9 = 10.0
-  const int64_t stride_source_dim = stride * source_dim;
+
+
+  //如果指定某一个维度 dim，就可以把整个张量在逻辑上看成一个三维张量：[dim 之前的维度, dim 所在维度, dim 之后的维度]
+  //source.shape = [P, S, K] 
+  //output.shape = [P, D, K]
+  //delta = D - S
+  const int64_t stride_source_dim = stride * source_dim;  //每个外层分组大小
   CUDA_1D_KERNEL_LOOP(i, n) {
-    int64_t pre_index = i / stride_source_dim;
-    int64_t dim_index = (i - pre_index * stride_source_dim) / stride;
-    IndexT source_dim_idx = index[dim_index];
+    int64_t pre_index = i / stride_source_dim;  //属于第几个外层分组
+    int64_t dim_index = (i - pre_index * stride_source_dim) / stride;  //等价于i % stride_source_dim / stride，表示所在维度索引
+    IndexT source_dim_idx = index[dim_index];  //确定对应累加到output的对应维度索引
+    //对于source[p][j][k] ，i = p * S * K + j * K + k = pre_index * stride_source_dim + dim_index * stride + k
+    //对于output[p][index[j]][k] ， output_index = p(S + delta)K + index[j]K + k = (pSK+jK+k)+p*delta*K+(index[j]-j)K=i+p*delta*K+(index[j]-j)K
     int64_t output_index = i + (delta * pre_index + source_dim_idx - dim_index) * stride;
     cuda::atomic::Add(output + output_index, static_cast<T>(alpha) * source[i]);
   }
