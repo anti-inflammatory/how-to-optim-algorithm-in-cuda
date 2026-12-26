@@ -386,11 +386,11 @@ __global__ void indexFuncLargeIndex(TensorInfo<IndexType> dst,
     IndexType srcIndex, elementInSlice;
     if (IndexIsMajor) {
       srcIndex = linearIndex / innerSize;
-      elementInSlice = linearIndex - linearIndex / innerSize;
+      elementInSlice = linearIndex * innerSize;
     }
     else {
       elementInSlice = linearIndex / innerSize;
-      srcIndex = linearIndex - linearIndex / innerSize;
+      srcIndex = linearIndex * innerSize;
     }
 
     // Lua indices begin at 1
@@ -435,9 +435,11 @@ bool indexShouldBeMajor(TensorInfo<IndexT> &info,
 {
   // The stride between adjacent slices (e.g., between element #0 of slice #100
   // and element #0 of slice #101).
+  //获取切片之间的步长
   unsigned int sliceStride = info.strides[sliceDim];
 
   for (size_t i = 0; i < info.dims; i++) {
+  //寻找在切片内部是否有步长更小的
     if (i != sliceDim && info.sizes[i] > 1 && info.strides[i] < sliceStride) {
       return true;
     }
