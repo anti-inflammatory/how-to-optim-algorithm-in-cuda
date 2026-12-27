@@ -5,6 +5,8 @@
 #define N 32*1024*1024
 #define BLOCK_SIZE 256
 
+//问题：后面一半的线程只负责将数据从全局内存搬运到共享内存，之后就不再参与任何加法计算
+//解决办法：让前半部分的线程直接读取两个元素，并在加载时完成第一次加法
 __global__ void reduce_v3(float *g_idata,float *g_odata){
     __shared__ float sdata[BLOCK_SIZE];
 
