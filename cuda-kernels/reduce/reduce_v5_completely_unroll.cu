@@ -5,6 +5,7 @@
 #define N 32*1024*1024
 #define BLOCK_SIZE 256
 
+//利用 C++ 模板（Template），在编译阶段确定 Block 大小，消除对应的运行时条件判断，归约循环完全展开，进一步减少循环控制和条件判断的开销
 template <unsigned int blockSize>
 __device__ void warpReduce(volatile float* cache,int tid){
     if(blockSize >= 64)cache[tid]+=cache[tid+32];
