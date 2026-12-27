@@ -5,6 +5,7 @@
 #define N 32*1024*1024
 #define BLOCK_SIZE 256
 
+//让每个线程处理更多的输入元素，先在线程内部进行局部累加，再进行 Block 内部的树形归约，从而减少 Block 数量、线程数量以及共享内存归约的总开销
 template <unsigned int blockSize>
 __device__ void warpReduce(volatile float* cache,int tid){
     if(blockSize >= 64)cache[tid]+=cache[tid+32];
@@ -61,6 +62,7 @@ int main() {
     for (int i = 0; i < N; i++) input_host[i] = 2.0;
     cudaMemcpy(input_device, input_host, N*sizeof(float), cudaMemcpyHostToDevice);
 
+    //计算NUM_PER_THREAD
     const int block_num = 1024;
     const int NUM_PER_BLOCK = N / block_num;
     const int NUM_PER_THREAD = NUM_PER_BLOCK / BLOCK_SIZE;
