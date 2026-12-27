@@ -12,8 +12,8 @@ __global__ void reduce_v3(float *g_idata,float *g_odata){
 
     // each thread loads one element from global to shared mem
     unsigned int tid = threadIdx.x;
-    unsigned int i = blockIdx.x*(blockDim.x*2) + threadIdx.x;
-    sdata[tid] = g_idata[i] + g_idata[i + blockDim.x];
+    unsigned int i = blockIdx.x*(blockDim.x*2) + threadIdx.x;    //因为每个block读数为之前的两倍，所以起始坐标要*2，否则重复
+    sdata[tid] = g_idata[i] + g_idata[i + blockDim.x];    //便于同一个warp的线程合并访存
     __syncthreads();
 
     // do reduction in shared mem
