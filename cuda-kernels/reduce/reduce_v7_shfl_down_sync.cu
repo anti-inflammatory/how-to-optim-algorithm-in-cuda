@@ -7,6 +7,7 @@
 #define BLOCK_SIZE 256
 #define WARP_SIZE 32
 
+//使用 Warp Shuffle 指令（__shfl_down_sync）实现 Warp 内部的寄存器数据交换，减少共享内存访问和 Block 级别的线程同步
 template <unsigned int blockSize>
 __device__ __forceinline__ float warpReduceSum(float sum) {
     if (blockSize >= 32)sum += __shfl_down_sync(0xffffffff, sum, 16); // 0-16, 1-17, 2-18, etc.
@@ -26,6 +27,7 @@ __global__ void reduce7(float *g_idata,float *g_odata, unsigned int n){
     unsigned int tid = threadIdx.x;
     unsigned int i = blockIdx.x * (blockSize * NUM_PER_THREAD) + threadIdx.x;
 
+    //用寄存器sum实现线程累加，无须共享内存
     #pragma unroll
     for(int iter=0; iter<NUM_PER_THREAD; iter++){
         sum += g_idata[i+iter*blockSize];
@@ -35,14 +37,18 @@ __global__ void reduce7(float *g_idata,float *g_odata, unsigned int n){
     static __shared__ float warpLevelSums[WARP_SIZE]; 
     const int laneId = threadIdx.x % WARP_SIZE;
     const int warpId = threadIdx.x / WARP_SIZE;
-
+    //针对每个warp，计算累加和
     sum = warpReduceSum<blockSize>(sum);
-
+    //结果存入共享内存
     if(laneId == 0 )warpLevelSums[warpId] = sum;
     __syncthreads();
+    
     // read from shared memory only if that warp existed
+    //结果读入第一个warp
     sum = (threadIdx.x < blockDim.x / WARP_SIZE) ? warpLevelSums[laneId] : 0;
+    
     // Final reduce using first warp
+    //归约
     if (warpId == 0) sum = warpReduceSum<blockSize/WARP_SIZE>(sum); 
     // write result for this block to global mem
     if (tid == 0) g_odata[blockIdx.x] = sum;
