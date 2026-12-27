@@ -15,7 +15,7 @@ static void check_cuda(cudaError_t result) {
         std::exit(EXIT_FAILURE);
     }
 }
-
+//线程束归约
 __device__ float warp_sum(float value) {
     for (int offset = warp_size / 2; offset > 0; offset /= 2)
         value += __shfl_down_sync(0xffffffff, value, offset);
@@ -26,6 +26,7 @@ __device__ float warp_sum(float value) {
 __global__ void reduce_v8(const float* input, float* partial, size_t n) {
     const size_t tid = size_t(blockIdx.x) * blockDim.x + threadIdx.x;
     const size_t stride = size_t(blockDim.x) * gridDim.x;
+    //计算共有几个float4
     const size_t packs = n / 4;
     const float4* vectors = reinterpret_cast<const float4*>(input);
     float4 acc = make_float4(0, 0, 0, 0);
@@ -37,6 +38,7 @@ __global__ void reduce_v8(const float* input, float* partial, size_t n) {
         acc.w += v.w;
     }
     float sum = acc.x + acc.y + acc.z + acc.w;
+    //处理余下部分
     if (tid < n % 4) sum += input[4 * packs + tid];
 
     __shared__ float warp_sums[block_size / warp_size];
