@@ -5,7 +5,11 @@
 #define N 32*1024*1024
 #define BLOCK_SIZE 256
 
+//问题：后面只需要一个 Warp 完成计算，但是每个warp都需要block级同步
+//解决：将最后六轮单独提取出来，使用 Warp 内部的通信方式完成归约
 __device__ void warpReduce(volatile float* cache, unsigned int tid){
+    //省去条件判断
+    //允许一定的冗余计算，以减少控制指令和分支判断的开销
     cache[tid]+=cache[tid+32];
     cache[tid]+=cache[tid+16];
     cache[tid]+=cache[tid+8];
