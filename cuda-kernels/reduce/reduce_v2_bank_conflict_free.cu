@@ -5,6 +5,7 @@
 #define N 32*1024*1024
 #define BLOCK_SIZE 256
 
+//当同一个 Warp 中的多个线程在同一条共享内存访问指令中访问同一个 Bank 的不同地址时，就会产生 Bank Conflict
 __global__ void reduce_v2(float *g_idata,float *g_odata){
     __shared__ float sdata[BLOCK_SIZE];
 
@@ -16,8 +17,8 @@ __global__ void reduce_v2(float *g_idata,float *g_odata){
 
     // do reduction in shared mem
     for(unsigned int s=blockDim.x/2; s>0; s >>= 1) {
-        if (tid < s){
-            sdata[tid] += sdata[tid + s];
+        if (tid < s){    //保留线程连续优势
+            sdata[tid] += sdata[tid + s];    //对于每个warp，不可能同时访问一个bank，无Bank Conflict
         }
         __syncthreads();
     }
