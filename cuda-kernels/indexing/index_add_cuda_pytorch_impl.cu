@@ -386,11 +386,11 @@ __global__ void indexFuncLargeIndex(TensorInfo<IndexType> dst,
     IndexType srcIndex, elementInSlice;
     if (IndexIsMajor) {
       srcIndex = linearIndex / innerSize;
-      elementInSlice = linearIndex * innerSize;
+      elementInSlice = linearIndex % innerSize;
     }
     else {
       elementInSlice = linearIndex / innerSize;
-      srcIndex = linearIndex * innerSize;
+      srcIndex = linearIndex % innerSize;
     }
 
     // Lua indices begin at 1
