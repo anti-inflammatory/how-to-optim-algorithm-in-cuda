@@ -15,11 +15,14 @@ __global__ void reduce_v1(float *g_idata,float *g_odata){
     __syncthreads();
 
     // do reduction in shared mem
+    //v0版本每个warp都有部分线程空闲，部分线程运行
+    //warp是指令执行单位
+    //指令执行效率低
     for(unsigned int s=1; s < blockDim.x; s *= 2) {
         // if (tid % (2*s) == 0) {
         //     sdata[tid] += sdata[tid + s];
         // }
-        int index = 2 * s * tid;
+        int index = 2 * s * tid;    //用连续的线程来表示不连续的内存地址
         if (index < blockDim.x) {
             sdata[index] += sdata[index + s];
         }
