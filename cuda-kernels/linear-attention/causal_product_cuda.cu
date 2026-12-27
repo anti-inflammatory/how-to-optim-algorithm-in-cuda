@@ -767,7 +767,7 @@ int lmha_fwd(const torch::Tensor queries,
 #endif // #ifdef ENABLE_NVIDIA_OPTIMIZATIONS
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-
+//朴素实现
 typedef torch::PackedTensorAccessor32<float, 4, torch::RestrictPtrTraits> float_accessor;
 
 #define E_BLOCK_SIZE 8
@@ -823,9 +823,9 @@ void causal_dot_product_(const torch::Tensor queries,
     int L = queries.size(2);
     int E = queries.size(3);
     int M = values.size(3);
-
+    //每个block处理一部分E，计算完整需要几个线程
     const int blocks_per_sequence = (E + E_BLOCK_SIZE - 1) / E_BLOCK_SIZE;
-
+    //每个线程对应不同输出维度
     dim3 blockDim(M, 1, 1);
     dim3 gridDim(blocks_per_sequence, N, H);
     const int shared_mem_forward = E_BLOCK_SIZE * M * sizeof(float);
